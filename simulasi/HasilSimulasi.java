@@ -77,7 +77,18 @@ public class HasilSimulasi implements Menampilkan {
                 rupiah(hargaSebelumPajak + pajakAcuan), rupiah(hargaSetelahSimulasi));
         System.out.println(garis);
         System.out.println("Selisih pajak       : " + rupiah(pajakAcuan - pajakSimulasi));
+        if (perluKajiUlang()) {
+            System.out.println("Catatan             : Pajak untuk produk ini perlu di kaji ulang");
+        }
         System.out.println(garis);
+    }
+
+    // Mengembalikan true jika selisih pajak acuan (12%) dan simulasi cukup jauh.
+    public boolean perluKajiUlang() {
+        double selisih = Math.abs(pajakAcuan - pajakSimulasi);
+        double batasPersen = 50.0;
+        boolean jauhSecaraPersen = pajakAcuan > 0 && ((selisih / pajakAcuan) * 100.0) >= batasPersen;
+        return jauhSecaraPersen;
     }
 
     // Format rupiah gaya Indonesia, contoh: Rp 15.000
