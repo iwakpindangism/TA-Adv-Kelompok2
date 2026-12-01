@@ -4,11 +4,13 @@ import evaluasi.IncomeGroup;
 import evaluasi.PriorityEvaluator;
 import produk.DataProduk;
 import produk.Product;
+import produk.TingkatKebutuhan;
 import simulasi.HasilSimulasi;
 import simulasi.Menampilkan;
 import simulasi.SimulationHistory;
 import simulasi.TaxSimulator;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -37,11 +39,12 @@ public class Main {
         boolean berjalan = true;
         while (berjalan) {
             tampilkanMenu();
-            int pilihan = bacaAngka("Pilih menu (1-3): ", 1, 3);
+            int pilihan = bacaAngka("Pilih menu (1-4): ", 1, 4);
             switch (pilihan) {
                 case 1: inputProduk(); break;
                 case 2: menuRiwayat(); break;
-                case 3: berjalan = false; break;
+                case 3: tambahProdukBaru(); break;
+                case 4: berjalan = false; break;
                 default: break;
             }
         }
@@ -57,7 +60,8 @@ public class Main {
         System.out.println("==================================================");
         System.out.println("1. Simulasi Pajak");
         System.out.println("2. Riwayat Simulasi");
-        System.out.println("3. Keluar");
+        System.out.println("3. Tambah Produk Baru");
+        System.out.println("4. Keluar");
         System.out.println("==================================================");
     }
 
@@ -108,25 +112,90 @@ public class Main {
         return new ArrayList<>(unik);
     }
 
-    // Mengembalikan null jika pengguna memilih kembali.
+    // Mengembalikan produk siap simulasi (termasuk opsi tambah produk baru atau penyesuaian harga).
+    // Mengembalikan null jika pengguna memilih kembali ke daftar kategori.
     private static Product pilihProduk(String kategoriDipilih) {
-        List<Product> daftar = new ArrayList<>();
-        for (Product p : KATALOG) {
-            if (p.getKategori().equals(kategoriDipilih)) {
-                daftar.add(p);
+        while (true) {
+            List<Product> daftar = new ArrayList<>();
+            for (Product p : KATALOG) {
+                if (p.getKategori().equals(kategoriDipilih)) {
+                    daftar.add(p);
+                }
+            }
+
+            int opsiTambahBaru = daftar.size() + 1;
+
+            System.out.println("\n--- PRODUK KATEGORI " + kategoriDipilih.toUpperCase() + " ---");
+            for (int i = 0; i < daftar.size(); i++) {
+                Product p = daftar.get(i);
+                System.out.println((i + 1) + ". " + p.getNamaProduk()
+                        + " (" + HasilSimulasi.rupiah(p.getHarga()) + ")");
+            }
+            System.out.println(opsiTambahBaru + ". Tambah produk baru di kategori " + kategoriDipilih);
+            System.out.println("0. Kembali");
+
+            int idx = bacaAngka("Pilih produk: ", 0, opsiTambahBaru);
+            if (idx == 0) {
+                return null;
+            }
+            if (idx == opsiTambahBaru) {
+                Product produkBaru = tambahProdukSaatSimulasi(kategoriDipilih);
+                if (produkBaru != null) {
+                    return produkBaru;
+                }
+                continue;
+            }
+
+            Product produkDipilih = daftar.get(idx - 1);
+            Product produkSiapSimulasi = sesuaikanHargaProduk(produkDipilih);
+            if (produkSiapSimulasi != null) {
+                return produkSiapSimulasi;
             }
         }
+    }
 
-        System.out.println("\n--- PRODUK KATEGORI " + kategoriDipilih.toUpperCase() + " ---");
-        for (int i = 0; i < daftar.size(); i++) {
-            Product p = daftar.get(i);
-            System.out.println((i + 1) + ". " + p.getNamaProduk()
-                    + " (" + HasilSimulasi.rupiah(p.getHarga()) + ")");
-        }
+    // Memberi opsi memakai harga bawaan katalog atau menyesuaikan harga sesuai wilayah.
+    // Perubahan harga hanya berlaku pada simulasi ini dan tidak mengubah harga asli di katalog.
+    private static Product sesuaikanHargaProduk(Product produkDipilih) {
+        System.out.println("\nProduk dipilih: " + produkDipilih.getNamaProduk()
+                + " (" + HasilSimulasi.rupiah(produkDipilih.getHarga()) + ")");
+        System.out.println("1. Gunakan harga katalog (" + HasilSimulasi.rupiah(produkDipilih.getHarga()) + ")");
+        System.out.println("2. Ubah harga sesuai wilayah");
         System.out.println("0. Kembali");
 
-        int idx = bacaAngka("Pilih produk: ", 0, daftar.size());
-        return idx == 0 ? null : daftar.get(idx - 1);
+        int opsi = bacaAngka("Pilih opsi harga: ", 0, 2);
+        if (opsi == 0) {
+            return null;
+        }
+        if (opsi == 1) {
+            return produkDipilih;
+        }
+
+        double hargaBaru = bacaDesimal(
+                "Masukkan harga baru sesuai wilayah (Rp, tidak negatif): ",
+                0,
+                Double.MAX_VALUE,
+                "Harga tidak boleh negatif.");
+
+        Product produkDisesuaikan = DataProduk.salinDenganHarga(produkDipilih, hargaBaru);
+        System.out.println("Harga untuk simulasi ini disesuaikan menjadi "
+                + HasilSimulasi.rupiah(produkDisesuaikan.getHarga())
+                + " (harga asli di katalog tetap "
+                + HasilSimulasi.rupiah(produkDipilih.getHarga()) + ").");
+        return produkDisesuaikan;
+    }
+
+    // Menambahkan produk baru langsung dalam kategori yang sedang dipilih saat simulasi.
+    private static Product tambahProdukSaatSimulasi(String kategoriDipilih) {
+        System.out.println("\n--- TAMBAH PRODUK BARU (KATEGORI " + kategoriDipilih.toUpperCase() + ") ---");
+
+        String namaProduk = bacaNamaProdukBaru();
+        if (namaProduk == null) {
+            System.out.println("Penambahan produk dibatalkan.");
+            return null;
+        }
+
+        return lengkapiDanSimpanProduk(namaProduk, kategoriDipilih);
     }
 
     // Pengguna memilih kelompok pendapatan dari daftar. Mengembalikan null jika kembali.
@@ -222,6 +291,176 @@ public class Main {
                 if (angka < min || angka > max) {
                     throw new IllegalArgumentException(
                             "Pilihan harus antara " + min + " dan " + max + ".");
+                }
+                return angka;
+            } catch (NumberFormatException e) {
+                System.out.println("[!] Input harus berupa angka bulat, bukan \"" + teks + "\". Coba lagi.");
+            } catch (IllegalArgumentException e) {
+                System.out.println("[!] " + e.getMessage() + " Coba lagi.");
+            }
+        }
+    }
+
+    // Alur penambahan produk baru secara permanen ke katalog dan file CSV.
+    private static void tambahProdukBaru() {
+        System.out.println("\n--- TAMBAH PRODUK BARU ---");
+
+        String namaProduk = bacaNamaProdukBaru();
+        if (namaProduk == null) {
+            System.out.println("Penambahan produk dibatalkan.");
+            return;
+        }
+
+        String kategori = pilihKategoriBaru();
+        if (kategori == null) {
+            System.out.println("Penambahan produk dibatalkan.");
+            return;
+        }
+
+        lengkapiDanSimpanProduk(namaProduk, kategori);
+    }
+
+    // Melengkapi data produk baru, memvalidasi lewat class Product, lalu menyimpannya permanen.
+    private static Product lengkapiDanSimpanProduk(String namaProduk, String kategori) {
+        double harga = bacaDesimal(
+                "Harga produk sesuai wilayah (Rp, tidak negatif): ",
+                0,
+                Double.MAX_VALUE,
+                "Harga tidak boleh negatif.");
+
+        double tarifAcuan = bacaDesimal(
+                "Tarif acuan (desimal 0 - 1, contoh 0.12 untuk 12%): ",
+                0,
+                1,
+                "Tarif acuan harus berada di antara 0 dan 1.");
+
+        int frekuensi = bacaAngkaMinimal(
+                "Frekuensi penggunaan (kali per bulan, minimal 0): ",
+                0,
+                "Frekuensi penggunaan tidak boleh negatif.");
+
+        int skorUrgensi = bacaAngka("Skor urgensi (1-5): ", 1, 5);
+
+        TingkatKebutuhan tingkatKebutuhan = pilihTingkatKebutuhan();
+        if (tingkatKebutuhan == null) {
+            System.out.println("Penambahan produk dibatalkan.");
+            return null;
+        }
+
+        try {
+            Product produkBaru = DataProduk.buatProduk(
+                    kategori,
+                    namaProduk,
+                    harga,
+                    tarifAcuan,
+                    frekuensi,
+                    skorUrgensi,
+                    tingkatKebutuhan);
+
+            DataProduk.tambahProdukPermanen(KATALOG, produkBaru);
+            System.out.println("\nProduk baru berhasil ditambahkan dan disimpan secara permanen:");
+            System.out.println(produkBaru);
+            return produkBaru;
+        } catch (IllegalArgumentException e) {
+            System.out.println("[!] Produk gagal ditambahkan: " + e.getMessage());
+            return null;
+        } catch (IOException e) {
+            System.out.println("[!] Gagal menyimpan produk ke file penyimpanan: " + e.getMessage());
+            System.out.println("[!] Produk tidak ditambahkan ke katalog.");
+            return null;
+        }
+    }
+
+    // Membaca nama produk baru yang tidak kosong dan belum terdaftar. Mengembalikan null jika batal.
+    private static String bacaNamaProdukBaru() {
+        while (true) {
+            System.out.print("Nama produk (ketik 0 untuk kembali): ");
+            if (!INPUT.hasNextLine()) {
+                System.out.println("\nInput ditutup. Program dihentikan.");
+                System.exit(0);
+            }
+            String teks = INPUT.nextLine().trim();
+            if (teks.equals("0")) {
+                return null;
+            }
+            if (teks.isEmpty()) {
+                System.out.println("[!] Nama produk tidak boleh kosong. Coba lagi.");
+                continue;
+            }
+            if (DataProduk.apakahNamaTerdaftar(KATALOG, teks)) {
+                System.out.println("[!] Produk dengan nama \"" + teks + "\" sudah terdaftar. Coba lagi.");
+                continue;
+            }
+            return teks;
+        }
+    }
+
+    private static String pilihKategoriBaru() {
+        List<String> daftarKategori = DataProduk.getDaftarKategori();
+        System.out.println("\n--- PILIH KATEGORI PRODUK ---");
+        for (int i = 0; i < daftarKategori.size(); i++) {
+            System.out.println((i + 1) + ". " + daftarKategori.get(i));
+        }
+        System.out.println("0. Batal");
+
+        int idx = bacaAngka("Pilih kategori: ", 0, daftarKategori.size());
+        return idx == 0 ? null : daftarKategori.get(idx - 1);
+    }
+
+    private static TingkatKebutuhan pilihTingkatKebutuhan() {
+        TingkatKebutuhan[] daftar = TingkatKebutuhan.values();
+        System.out.println("\n--- PILIH TINGKAT KEBUTUHAN ---");
+        for (int i = 0; i < daftar.length; i++) {
+            System.out.println((i + 1) + ". " + daftar[i]);
+        }
+        System.out.println("0. Batal");
+
+        int idx = bacaAngka("Pilih tingkat kebutuhan: ", 0, daftar.length);
+        return idx == 0 ? null : daftar[idx - 1];
+    }
+
+    private static double bacaDesimal(String prompt, double min, double max, String pesanRentang) {
+        while (true) {
+            System.out.print(prompt);
+            if (!INPUT.hasNextLine()) {
+                System.out.println("\nInput ditutup. Program dihentikan.");
+                System.exit(0);
+            }
+            String teks = INPUT.nextLine().trim();
+            if (teks.isEmpty()) {
+                System.out.println("[!] Input tidak boleh kosong. Coba lagi.");
+                continue;
+            }
+            try {
+                double angka = Double.parseDouble(teks);
+                if (!Double.isFinite(angka)) {
+                    throw new NumberFormatException("Bukan angka terbatas");
+                }
+                if (angka < min || angka > max) {
+                    throw new IllegalArgumentException(pesanRentang);
+                }
+                return angka;
+            } catch (NumberFormatException e) {
+                System.out.println("[!] Input harus berupa angka (gunakan titik untuk desimal), bukan \""
+                        + teks + "\". Coba lagi.");
+            } catch (IllegalArgumentException e) {
+                System.out.println("[!] " + e.getMessage() + " Coba lagi.");
+            }
+        }
+    }
+
+    private static int bacaAngkaMinimal(String prompt, int min, String pesanError) {
+        while (true) {
+            System.out.print(prompt);
+            if (!INPUT.hasNextLine()) {
+                System.out.println("\nInput ditutup. Program dihentikan.");
+                System.exit(0);
+            }
+            String teks = INPUT.nextLine().trim();
+            try {
+                int angka = Integer.parseInt(teks);
+                if (angka < min) {
+                    throw new IllegalArgumentException(pesanError);
                 }
                 return angka;
             } catch (NumberFormatException e) {
