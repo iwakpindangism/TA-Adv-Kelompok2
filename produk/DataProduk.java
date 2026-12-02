@@ -72,8 +72,8 @@ public class DataProduk {
         katalog.add(new ProdukElektronik("Lenovo IdeaPad Slim 5 14ABR8 (Ryzen 7 7730U/16GB/512GB)", 10999000, 0.11, 25, 5, E));
 
         // Hiburan
-        katalog.add(new ProdukHiburan("Netflix Paket Premium", 186000, 0.11, 15, 1, L));
-        katalog.add(new ProdukHiburan("Tiket Dufan Premium / Fast Trax", 1250000, 0.11, 1, 1, L));
+        katalog.add(new ProdukHiburan("Netflix Paket Premium", 186000, 0.11, 15, 1, N));
+        katalog.add(new ProdukHiburan("Tiket Dufan Premium / Fast Trax", 1250000, 0.11, 1, 1, N));
         katalog.add(new ProdukHiburan("Tiket Bioskop", 40000, 0.11, 2, 2, N));
 
         return katalog;
